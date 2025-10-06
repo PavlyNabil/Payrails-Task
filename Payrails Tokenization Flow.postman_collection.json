@@ -1,0 +1,211 @@
+{
+	"info": {
+		"_postman_id": "c2cebe1f-7dba-423a-9cd8-e7394e904b0e",
+		"name": "Payrails Tokenization Flow",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "39418591"
+	},
+	"item": [
+		{
+			"name": "Request Access Token",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"200 OK\", () => pm.response.code === 200);\r",
+							"const res = pm.response.json();\r",
+							"pm.environment.set(\"access_token\", res.access_token);\r",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {}
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					},
+					{
+						"key": "x-api-key",
+						"value": "PV120FvhHL4CQUcjn9G0tDBpsKe2xkwsTZ56L36jgpTnKbIgkN5pxyaRlYg0wtuFoW1cwodfBuccGcGQBwhQQ6i9D6LcuQnwqZAYmiH4Waou6UXzmfdBvsMaDff4e4VjppAmKUdpfBE481eIu9rhazc12H1UKqU5bqmKKxfbq9Yoe0owQjukvlckHmuVoGuyK4OZEehMnHHLGPP5v3ag6BhKb1PUCKOFXuOP67B5SVCiFAovkmL7nRZ4db6EtUIH",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"client_id\": \"1Tdkq5OKtz0BnA3VqCqvnvBJxZdTTxvA\"\r\n}\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3001/auth/token/:clientId",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3001",
+					"path": [
+						"auth",
+						"token",
+						":clientId"
+					],
+					"variable": [
+						{
+							"key": "clientId",
+							"value": "1Tdkq5OKtz0BnA3VqCqvnvBJxZdTTxvA"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Init client",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"200 OK\", () => pm.response.code === 200);\r",
+							"const b64 = pm.response.json().data;              // base64 string\r",
+							"const decoded = JSON.parse(atob(b64));            // -> JSON\r",
+							"pm.environment.set(\"holderReference\", decoded.holderReference || \"customer123\");\r",
+							"pm.environment.set(\"publicKey\", decoded?.tokenization?.publicKey || \"\");\r",
+							"console.log(\"holderReference/publicKey saved\");\r",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {}
+					}
+				}
+			],
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{ \"type\": \"tokenization\", \"holderReference\": \"customer123\" }\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3001/merchant/client/init",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3001",
+					"path": [
+						"merchant",
+						"client",
+						"init"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Tokenize instrument",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"exec": [
+							"// Create a 5-part base64url-looking JWE placeholder\r",
+							"function part(n){const a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';let s='';for(let i=0;i<n;i++) s+=a[Math.floor(Math.random()*a.length)];return s;}\r",
+							"const jwe = [part(30), part(43), part(22), part(120), part(22)].join('.');\r",
+							"pm.environment.set('jwe', jwe);\r",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {}
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"200/201\", () => [200,201].includes(pm.response.code));\r",
+							"let r = {}; try { r = pm.response.json(); } catch(e) { console.log(\"resp:\", pm.response.text()); }\r",
+							"const id = r.id || r.data?.id || r.instrumentId || \"mock-id\";\r",
+							"pm.environment.set(\"instrument_id\", id);\r",
+							"console.log(\"instrument_id:\", id);\r",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {}
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					},
+					{
+						"key": "Authorization",
+						"value": "Bearer {{access_token}}",
+						"type": "text"
+					},
+					{
+						"key": "x-api-key",
+						"value": "PV120FvhHL4CQUcjn9G0tDBpsKe2xkwsTZ56L36jgpTnKbIgkN5pxyaRlYg0wtuFoW1cwodfBuccGcGQBwhQQ6i9D6LcuQnwqZAYmiH4Waou6UXzmfdBvsMaDff4e4VjppAmKUdpfBE481eIu9rhazc12H1UKqU5bqmKKxfbq9Yoe0owQjukvlckHmuVoGuyK4OZEehMnHHLGPP5v3ag6BhKb1PUCKOFXuOP67B5SVCiFAovkmL7nRZ4db6EtUIH",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n  \"holderReference\": \"{{holderReference}}\",\r\n  \"encryptedInstrumentDetails\": \"{{jwe}}\",\r\n  \"futureUsage\": \"CardOnFile\",\r\n  \"storeInstrument\": true\r\n}\r\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3001/public/payment/instruments/tokenize",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3001",
+					"path": [
+						"public",
+						"payment",
+						"instruments",
+						"tokenize"
+					]
+				}
+			},
+			"response": []
+		}
+	]
+}
